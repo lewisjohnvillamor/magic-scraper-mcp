@@ -19,12 +19,27 @@ helper on the same computer, and from there to the assistant you chose.
 2. Tick **Allow AI assistants**. A **pairing code** appears, with the setup for your assistant.
 3. Add the helper to your assistant with that code:
 
-**Claude Desktop, Cursor, VS Code** (their MCP config file):
+**Claude Desktop** (`claude_desktop_config.json`) **or Cursor** (`~/.cursor/mcp.json`):
 
 ```json
 {
   "mcpServers": {
     "magic-scraper": {
+      "command": "npx",
+      "args": ["-y", "magic-scraper-mcp"],
+      "env": { "MAGIC_SCRAPER_PAIRING_CODE": "YOUR-PAIRING-CODE" }
+    }
+  }
+}
+```
+
+**VS Code** (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "magic-scraper": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "magic-scraper-mcp"],
       "env": { "MAGIC_SCRAPER_PAIRING_CODE": "YOUR-PAIRING-CODE" }
