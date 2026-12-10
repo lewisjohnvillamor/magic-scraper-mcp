@@ -1,0 +1,74 @@
+# magic-scraper-mcp
+
+Let **Claude, Cursor, VS Code** or any MCP client read lists from web pages through
+[Magic Scraper](https://magicscraper.app), in **your own browser**.
+
+Ask your assistant *"get every listing on this directory into a table"* and Magic Scraper opens the
+page in a tab of your browser, finds the list, follows Next / Load more / numbered pages, and hands
+the rows back as CSV or JSON. Nothing goes through our servers: the rows go from your browser to this
+helper on the same computer, and from there to the assistant you chose.
+
+## What you need
+
+- The Magic Scraper extension for Chrome, Edge or Firefox, **version 2.1.9 or later**, with **Pro**.
+- Node.js 18 or later (for `npx`).
+
+## Set it up
+
+1. In the browser, open Magic Scraper, click the gear, then **AI assistants (MCP)**.
+2. Tick **Allow AI assistants**. A **pairing code** appears, with the setup for your assistant.
+3. Add the helper to your assistant with that code:
+
+**Claude Desktop, Cursor, VS Code** (their MCP config file):
+
+```json
+{
+  "mcpServers": {
+    "magic-scraper": {
+      "command": "npx",
+      "args": ["-y", "magic-scraper-mcp"],
+      "env": { "MAGIC_SCRAPER_PAIRING_CODE": "YOUR-PAIRING-CODE" }
+    }
+  }
+}
+```
+
+**Claude Code:**
+
+```
+claude mcp add magic-scraper -e MAGIC_SCRAPER_PAIRING_CODE=YOUR-PAIRING-CODE -- npx -y magic-scraper-mcp
+```
+
+Restart the assistant. Settings in Magic Scraper says **Connected** once it has found the helper
+(within a minute).
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `scrape_url` | Opens an address in a tab of your browser and returns its main list. `pages` follows pagination (1 = this page, 0 = every page); `list` picks another list on the page; `max_rows` (default 200, at most 2000); `format` `csv` or `json`; `infinite_scroll`. |
+| `scrape_current_tab` | The same, for the tab you are looking at. |
+| `list_lists` | Every list Magic Scraper finds on a page, with its rows, columns and two sample rows. |
+| `magic_scraper_status` | Whether the extension is connected, its version, Pro, and the sites you have allowed. |
+
+## Safety
+
+- **Read-only.** It opens pages and reads lists. It never clicks, types, submits forms, buys or logs in.
+- **You allow each site.** The first time an assistant asks for a site, a small window asks you.
+  "Always allow" is per site, and can be removed in Settings.
+- **Paired.** The extension only talks to a helper with the pairing code shown in its settings. The
+  helper listens on `127.0.0.1` only and refuses connections from web pages.
+- **Visible.** Pages open as normal tabs; the toolbar badge says **AI** while it works, and **Stop**
+  in the popup stops it.
+- Rows are returned marked as page content, so your assistant treats them as data rather than
+  instructions. Still, only allow sites you trust an assistant to read.
+
+## Options
+
+| Variable | Default | |
+|---|---|---|
+| `MAGIC_SCRAPER_PAIRING_CODE` | (required) | From Magic Scraper's settings |
+| `MAGIC_SCRAPER_PORT` | `47811` | Only if that port is taken. The extension uses 47811 |
+
+Only one copy of the helper can listen on the port. If two assistants both start it, the second
+reports that the port is in use.

@@ -1,0 +1,33 @@
+{
+  "name": "magic-scraper-mcp",
+  "version": "0.1.0",
+  "description": "Let Claude, Cursor or VS Code read lists from web pages through the Magic Scraper browser extension, in your own browser.",
+  "type": "module",
+  "bin": {
+    "magic-scraper-mcp": "index.js"
+  },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://magicscraper.app/ai-assistants",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "web-scraper",
+    "claude",
+    "cursor",
+    "magic-scraper"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  },
+  "author": "Magic Scraper (https://magicscraper.app)"
+}
