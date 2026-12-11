@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/magic-scraper-mcp?logo=npm&label=npm)](https://www.npmjs.com/package/magic-scraper-mcp) [![MCP Registry](https://img.shields.io/badge/MCP_Registry-listed-000000?logo=modelcontextprotocol)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.lewisjohnvillamor/magic-scraper)
 
-Let **Claude, Cursor, VS Code** or any MCP client read lists from web pages through
+Let **Claude, ChatGPT (Codex), Cursor, VS Code** or any MCP client read lists from web pages through
 [Magic Scraper](https://magicscraper.app), in **your own browser**.
 
 Ask your assistant *"get every listing on this directory into a table"* and Magic Scraper opens the
@@ -55,6 +55,24 @@ helper on the same computer, and from there to the assistant you chose.
 ```
 claude mcp add magic-scraper -e MAGIC_SCRAPER_PAIRING_CODE=YOUR-PAIRING-CODE -- npx -y magic-scraper-mcp
 ```
+
+**ChatGPT (Codex)**, with your ChatGPT plan: Codex in the ChatGPT desktop app, the Codex CLI and the
+Codex IDE extension all read `~/.codex/config.toml`. Add:
+
+```toml
+[mcp_servers.magic-scraper]
+command = "npx"
+args = ["-y", "magic-scraper-mcp"]
+startup_timeout_sec = 60
+tool_timeout_sec = 900
+
+[mcp_servers.magic-scraper.env]
+MAGIC_SCRAPER_PAIRING_CODE = "YOUR-PAIRING-CODE"
+```
+
+`tool_timeout_sec` matters: Codex stops a tool after 60 seconds by default, and a crawl of many
+pages takes longer. Plain ChatGPT chats (chatgpt.com) only connect to servers on the internet, so
+they can't reach a helper on your computer; use Codex.
 
 Restart the assistant. Settings in Magic Scraper says **Connected** once it has found the helper
 (within a minute).
