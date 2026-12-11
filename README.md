@@ -1,5 +1,7 @@
 # magic-scraper-mcp
 
+[![npm](https://img.shields.io/npm/v/magic-scraper-mcp?logo=npm&label=npm)](https://www.npmjs.com/package/magic-scraper-mcp) [![MCP Registry](https://img.shields.io/badge/MCP_Registry-listed-000000?logo=modelcontextprotocol)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.lewisjohnvillamor/magic-scraper)
+
 Let **Claude, Cursor, VS Code** or any MCP client read lists from web pages through
 [Magic Scraper](https://magicscraper.app), in **your own browser**.
 

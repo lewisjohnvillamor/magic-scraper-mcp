@@ -1,6 +1,7 @@
 {
   "name": "magic-scraper-mcp",
   "version": "0.1.0",
+  "mcpName": "io.github.lewisjohnvillamor/magic-scraper",
   "description": "Let Claude, Cursor or VS Code read lists from web pages through the Magic Scraper browser extension, in your own browser.",
   "type": "module",
   "bin": {
@@ -18,10 +19,16 @@
   "homepage": "https://magicscraper.app/ai-assistants",
   "keywords": [
     "mcp",
-    "model-context-protocol",
-    "web-scraper",
+    "mcp server",
+    "model context protocol",
+    "web scraper",
+    "scraper",
+    "data extraction",
+    "browser extension",
+    "lead generation",
     "claude",
     "cursor",
+    "vscode",
     "magic-scraper"
   ],
   "dependencies": {
@@ -29,5 +36,13 @@
     "ws": "^8.23.2",
     "zod": "^4.6.7"
   },
-  "author": "Magic Scraper (https://magicscraper.app)"
+  "author": "Magic Scraper (https://magicscraper.app)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lewisjohnvillamor/magic-scraper-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lewisjohnvillamor/magic-scraper-mcp/issues",
+    "email": "support@magicscraper.app"
+  }
 }

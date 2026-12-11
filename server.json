@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lewisjohnvillamor/magic-scraper",
+  "description": "Read lists and tables from any web page into rows, in your own browser, with Magic Scraper.",
+  "repository": {
+    "url": "https://github.com/lewisjohnvillamor/magic-scraper-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://magicscraper.app/ai-assistants",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "magic-scraper-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MAGIC_SCRAPER_PAIRING_CODE",
+          "description": "The pairing code shown in Magic Scraper, under Settings > AI assistants (MCP). The extension only connects to a helper that has it.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "MAGIC_SCRAPER_PORT",
+          "description": "Local port the extension connects to. Default 47811; change it in both places if that port is taken.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

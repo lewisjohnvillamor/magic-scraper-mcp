@@ -1,0 +1,76 @@
+# Publishes magic-scraper-mcp to npm, then lists it on the official MCP Registry
+# (registry.modelcontextprotocol.io), which the VS Code MCP gallery, GitHub's MCP registry and others read.
+#
+# Runs when package.json or server.json changes on main, or by hand (Actions -> Publish -> Run workflow).
+# Bump "version" in package.json, and "version" and packages[0].version in server.json, in the same commit.
+# A version npm or the registry already has is skipped, so re-running is safe.
+#
+# This repository mirrors the mcp/ folder of the Magic Scraper extension's repository.
+#
+# No tokens are stored here. One-time setup:
+#   npm: npmjs.com -> magic-scraper-mcp -> Settings -> Trusted Publisher -> GitHub Actions,
+#        repository lewisjohnvillamor/magic-scraper-mcp, workflow publish.yml
+#   MCP Registry: none; it trusts this repository's GitHub identity for io.github.lewisjohnvillamor/* names.
+name: Publish
+on:
+  push:
+    branches: [main]
+    paths: [package.json, server.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest
+      - id: v
+        name: server.json matches package.json
+        run: |
+          v=$(node -p "require('./package.json').version")
+          a=$(node -p "require('./server.json').version"); b=$(node -p "require('./server.json').packages[0].version")
+          echo "package.json $v · server.json $a / $b"
+          if [ "$a" != "$v" ] || [ "$b" != "$v" ]; then echo "::error::Set server.json version and packages[0].version to $v"; exit 1; fi
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+      - run: npm ci && node --check index.js
+      - name: Publish
+        run: |
+          if npm view "magic-scraper-mcp@${{ steps.v.outputs.v }}" version >/dev/null 2>&1; then
+            echo "npm already has ${{ steps.v.outputs.v }}, skipping"; exit 0
+          fi
+          npm publish --provenance --access public
+
+  registry:
+    needs: npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mcp-publisher
+        run: curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+      - name: Log in with this repository's GitHub identity
+        run: ./mcp-publisher login github-oidc
+      - name: Publish
+        run: |
+          # npm can take a few minutes to show a new version to the registry's check
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if out=$(./mcp-publisher publish 2>&1); then echo "$out"; exit 0; fi
+            echo "$out"
+            if echo "$out" | grep -qiE "already (exists|published)|duplicate"; then echo "The registry already has this version, skipping"; exit 0; fi
+            if ! echo "$out" | grep -qiE "not found|does not exist"; then exit 1; fi
+            echo "npm has not shown the new version yet; trying again in 30 s"; sleep 30
+          done
+          exit 1
