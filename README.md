@@ -12,8 +12,22 @@ helper on the same computer, and from there to the assistant you chose.
 
 ## What you need
 
-- The Magic Scraper extension for Chrome, Edge or Firefox, **version 2.1.9 or later**, with **Pro**.
+- The Magic Scraper extension for Chrome, Edge or Firefox, **version 2.1.9 or later** (2.1.10 or later to
+  pair by approval, without a code), with **Pro**.
 - Node.js 18 or later (for `npx`).
+
+## ChatGPT (Codex) as a plugin
+
+In Codex (the ChatGPT desktop app, the Codex CLI or the IDE extension), add this repository as a
+plugin marketplace, then install **Magic Scraper** from the Plugins directory:
+
+```
+codex plugin marketplace add lewisjohnvillamor/magic-scraper-mcp
+```
+
+No config file and no code: the first time it starts, Magic Scraper (2.1.10 or later, with AI
+assistants switched on) asks you to allow it. `bash tools/plugin-zip.sh` builds the package for
+OpenAI's Plugin Directory, with the helper bundled.
 
 ## Set it up
 
@@ -76,6 +90,16 @@ they can't reach a helper on your computer; use Codex.
 
 Restart the assistant. Settings in Magic Scraper says **Connected** once it has found the helper
 (within a minute).
+
+**Without the code.** Leave `MAGIC_SCRAPER_PAIRING_CODE` out and Magic Scraper 2.1.10 or later asks
+you, the first time, whether to allow the assistant; it remembers your answer. The helper then keeps a
+random key of its own in `~/.magic-scraper-mcp/helper.json` (readable by you only; `MAGIC_SCRAPER_HOME`
+moves it). Remove an assistant in Settings → AI assistants.
+
+**How the two sides trust each other.** Neither ever sends the key to prove itself: each answers the
+other's random challenge with an HMAC of the key. A program that grabs the port pretending to be the
+helper learns nothing and gets nothing done; the extension takes no request until the helper has proved
+itself.
 
 ## Tools
 

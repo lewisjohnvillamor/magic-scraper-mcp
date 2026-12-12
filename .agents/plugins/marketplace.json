@@ -1,0 +1,12 @@
+{
+  "name": "magic-scraper",
+  "interface": { "displayName": "Magic Scraper" },
+  "plugins": [
+    {
+      "name": "magic-scraper",
+      "source": { "source": "local", "path": "./plugins/magic-scraper" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

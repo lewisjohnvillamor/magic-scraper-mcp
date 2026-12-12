@@ -1,6 +1,6 @@
 {
   "name": "magic-scraper-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "mcpName": "io.github.lewisjohnvillamor/magic-scraper",
   "description": "Let Claude, Cursor or VS Code read lists from web pages through the Magic Scraper browser extension, in your own browser.",
   "type": "module",
