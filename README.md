@@ -42,7 +42,7 @@ OpenAI's Plugin Directory, with the helper bundled.
   "mcpServers": {
     "magic-scraper": {
       "command": "npx",
-      "args": ["-y", "magic-scraper-mcp"],
+      "args": ["-y", "magic-scraper-mcp@latest"],
       "env": { "MAGIC_SCRAPER_PAIRING_CODE": "YOUR-PAIRING-CODE" }
     }
   }
@@ -57,7 +57,7 @@ OpenAI's Plugin Directory, with the helper bundled.
     "magic-scraper": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "magic-scraper-mcp"],
+      "args": ["-y", "magic-scraper-mcp@latest"],
       "env": { "MAGIC_SCRAPER_PAIRING_CODE": "YOUR-PAIRING-CODE" }
     }
   }
@@ -67,7 +67,7 @@ OpenAI's Plugin Directory, with the helper bundled.
 **Claude Code:**
 
 ```
-claude mcp add magic-scraper -e MAGIC_SCRAPER_PAIRING_CODE=YOUR-PAIRING-CODE -- npx -y magic-scraper-mcp
+claude mcp add magic-scraper -e MAGIC_SCRAPER_PAIRING_CODE=YOUR-PAIRING-CODE -- npx -y magic-scraper-mcp@latest
 ```
 
 **ChatGPT (Codex)**, with your ChatGPT plan: Codex in the ChatGPT desktop app, the Codex CLI and the
@@ -76,7 +76,7 @@ Codex IDE extension all read `~/.codex/config.toml`. Add:
 ```toml
 [mcp_servers.magic-scraper]
 command = "npx"
-args = ["-y", "magic-scraper-mcp"]
+args = ["-y", "magic-scraper-mcp@latest"]
 startup_timeout_sec = 60
 tool_timeout_sec = 900
 
