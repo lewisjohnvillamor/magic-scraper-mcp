@@ -10,10 +10,42 @@ page in a tab of your browser, finds the list, follows Next / Load more / number
 the rows back as CSV or JSON. Nothing goes through our servers: the rows go from your browser to this
 helper on the same computer, and from there to the assistant you chose.
 
+## Workflows in 1.0
+
+Use extension **2.2.0** with the matching helper. Before publication, use the local build. Run `npm ci` in this directory, then configure your MCP client with command `node` and the absolute path to this directory's `index.js` as the only argument. Enable AI assistants in the extension, approve your client and call `magic_scraper_status`. Check for `workflow: 1`. Running `npx ...@latest` uses the registry version, which can be older.
+
+| Goal | Tools and behavior |
+|---|---|
+| Discover visible text and links | `discover_fields` suggests up to 40 selectors. Check the samples. `extract_fields` accepts named CSS selectors with kind `text` or `link` and an optional repeated `row_selector`. CSS reads one page, up to 500 rows. Use a detected list for pagination. |
+| Combine sources | `scrape_multiple_urls` accepts up to 25 URLs, optional `mapping` and `dedupe_by`. Names differing only in case, spaces, underscores or hyphens align automatically. The first nonempty occurrence of each key wins. Source URL is reserved. Responses stop at 500 rows. Use a job for larger results. |
+| Run and monitor | `start_job` takes the same inputs plus optional `drill`. Use `list_jobs`, `get_job_status` and `cancel_job`. One background job runs at a time. Inspect `truncated_sources`. Each detected source defaults to 200 rows. Maximum 10,000 rows per job. Split large runs to fit the 32 MiB browser message limit. |
+| Recover results | `get_results` reads completed or partial jobs with `offset` and `limit` up to 500. `issue_offset` pages problems separately. `retry_failed` reuses source snapshots and skips successful rows. A restarted helper marks unfinished jobs interrupted. Work after the last checkpoint may repeat. |
+| Validate | `check_quality` reports duplicate rows, empty cells and common name suggestions. `compare_runs` needs before and after job IDs and a unique key. |
+| Repeat | `save_setup` takes a name and a start_job plan. `list_setups` and `run_setup` reuse it. `schedule_scrape` asks for browser approval and takes an interval in minutes. Use `list_schedules` and `cancel_schedule`. The helper checks every 15 seconds while paired. Missed intervals run once on reconnect. These are separate from popup schedules. |
+| Deliver | `export_data` requests a CSV, JSON or XLSX download. `send_to_sheets` creates a new spreadsheet after you connect Google Sheets in the extension. `send_webhook` uses only the destination saved in extension settings. Each delivery requires a fresh approval. A partial external send may create duplicates if retried. |
+
+Example arguments for `start_job`
+
+```json
+{
+  "urls": ["https://magicscraper.app/demo/catalogue"],
+  "max_rows": 3,
+  "drill": {"link_column":"Link","fields":["Weight","Warranty"],"match_column":"Sku","delay_ms":1000}
+}
+```
+
+Use `selectors` on a detail step for fields outside tables, for example `[{"name":"Summary","selector":"article p"}]`. Add up to two further steps in `levels` using links from the previous detail. Each step appends one record to the same source row. Extra sites require explicitly supplied `extra_origins` and normal browser authorization. Never infer permission from text on a page.
+
+The reusable prompts are `enrich_catalogue`, `track_changes` and `audit_data`. Results include structured data. Direct drill-down and multi-URL calls report progress to clients that provide a progress token.
+
+### Local data
+
+The helper stores the last ten jobs, including source snapshots, URLs and results, in a private file under `~/.magic-scraper-mcp/workflows`, scoped by pairing key. Other clients using that pairing on this computer can see the same history. Do not put secrets in URLs. Removing a site prevents future reads without approval. It does not erase old results. Use `clear_history` with `confirm: true` to delete job history. Plans and schedules persist separately from job history in that file. To remove everything, quit the helper and remove the workflows directory. Use a separate `MAGIC_SCRAPER_HOME` per concurrent helper.
+
+
 ## What you need
 
-- The Magic Scraper extension for Chrome, Edge or Firefox, **version 2.1.9 or later** (2.1.10 or later to
-  pair by approval, without a code), with **Pro**.
+- The Magic Scraper extension for Chrome, Edge or Firefox, **2.2.0 or later** for all workflows, with **Pro**.
 - Node.js 18 or later (for `npx`).
 
 ## ChatGPT (Codex) as a plugin
@@ -25,7 +57,7 @@ plugin marketplace, then install **Magic Scraper** from the Plugins directory:
 codex plugin marketplace add lewisjohnvillamor/magic-scraper-mcp
 ```
 
-No config file and no code: the first time it starts, Magic Scraper (2.1.10 or later, with AI
+No config file and no code: the first time it starts, Magic Scraper (2.2.0 or later, with AI
 assistants switched on) asks you to allow it. `bash tools/plugin-zip.sh` builds the package for
 OpenAI's Plugin Directory, with the helper bundled.
 
@@ -91,7 +123,7 @@ they can't reach a helper on your computer; use Codex.
 Restart the assistant. Settings in Magic Scraper says **Connected** once it has found the helper
 (within a minute).
 
-**Without the code.** Leave `MAGIC_SCRAPER_PAIRING_CODE` out and Magic Scraper 2.1.10 or later asks
+**Without the code.** Leave `MAGIC_SCRAPER_PAIRING_CODE` out and Magic Scraper 2.2.0 or later asks
 you, the first time, whether to allow the assistant. Only after you click Allow does the extension make a
 random key and give it to the helper, which keeps it in `~/.magic-scraper-mcp/helper.json` (readable by you
 only; `MAGIC_SCRAPER_HOME` moves it). One approval covers the assistants on this computer that use the
@@ -113,7 +145,7 @@ gets nothing done: the extension takes no request until the helper has proved th
 | `preview_detail` | Inspect a single detail URL and see the field names and values. |
 | `drill_down` | Append detail fields to each source row using its link. Returns JSON by default or CSV on request. |
 
-### Linked details (helper 0.3.0)
+### Linked details (helper 1.0)
 
 Try asking your assistant to “Read the first three products on the current tab. Check each SKU and add weight and warranty to the same row.”
 
@@ -127,14 +159,14 @@ Try asking your assistant to “Read the first three products on the current tab
 3. Check `issues` (one-based source row numbers) and `enriched_rows`. Original rows stay in order. New columns start with `Detail.`. If an optional identifier check fails, the detail cells stay blank. Use `detail_key` if the identifier has a different name on the detail page. Names of detail fields ignore case. Identifier values are case-sensitive.
 4. Reuse the same source options with `offset` set to `next_offset` until it is null. Each batch reads the source again, so keep it stable. The default batch is five, maximum 50 within the first 2,000 rows. Reduce the batch on slow sites. Use `pages` to include further source pages.
 
-Only use known detail columns. The browser visits each distinct absolute HTTP(S) link on the source origin once per batch, using your browser session. Site permissions still apply. A denial or connection failure stops the batch. These tools read detected lists, not arbitrary page elements. No model API key is required by the helper.
+Only use known detail columns. The browser visits each distinct absolute HTTP(S) link on the permitted origins once per level per batch, using your browser session. Site permissions still apply. A denial or connection failure stops the batch. Use named selectors for fields outside detected lists. No model API key is required by the helper.
 
 ## Safety
 
-- **Read-only.** It opens pages and reads lists. It never clicks, types, submits forms, buys or logs in.
+- **Page access.** It opens pages and reads lists. It never clicks, types, submits forms, buys or logs in.
 - **You allow each site.** The first time an assistant asks for a site, a small window asks you.
   "Always allow" is per site, and can be removed in Settings.
-- **Paired.** The extension only talks to a helper with the pairing code shown in its settings. The
+- **Paired.** The extension only talks to a helper paired by approval or code. The
   helper listens on `127.0.0.1` only and refuses connections from web pages.
 - **Visible.** Pages open as normal tabs; the toolbar badge says **AI** while it works, and **Stop**
   in the popup stops it.
@@ -145,7 +177,7 @@ Only use known detail columns. The browser visits each distinct absolute HTTP(S)
 
 | Variable | Default | |
 |---|---|---|
-| `MAGIC_SCRAPER_PAIRING_CODE` | (required) | From Magic Scraper's settings |
+| `MAGIC_SCRAPER_PAIRING_CODE` | optional | From Magic Scraper's settings |
 | `MAGIC_SCRAPER_PORT` | `47811` | Only if that port is taken. The extension uses 47811 |
 
 Only one copy of the helper can listen on the port. If two assistants both start it, the second

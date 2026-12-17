@@ -46,7 +46,7 @@ jobs:
           echo "package.json $v · server.json $a / $b"
           if [ "$a" != "$v" ] || [ "$b" != "$v" ]; then echo "::error::Set server.json version and packages[0].version to $v"; exit 1; fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
-      - run: npm ci && node --check index.js
+      - run: npm ci && node --check index.js && npm test
       - name: Publish
         run: |
           if npm view "magic-scraper-mcp@${{ steps.v.outputs.v }}" version >/dev/null 2>&1; then
