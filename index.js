@@ -11,16 +11,19 @@
  * The extension does the reading, asks the user before each new site, and
  * only reads: it never clicks, types or submits.
  *
- * Pairing (protocol 2). The helper has a key: the pairing code from Magic
- * Scraper's settings when MAGIC_SCRAPER_PAIRING_CODE is set, otherwise its own
- * random key kept in ~/.magic-scraper-mcp/helper.json. Neither side ever sends
- * the key to prove itself; each answers the other's random challenge with an
- * HMAC, so a program pretending to be the helper learns nothing. A helper the
- * extension has not met is let in only after the user clicks Allow in Magic
- * Scraper; it then hands its key to the extension, which keeps it.
- *   ext -> hello {protocol 2, nonce}          helper -> challenge {helper id, nonce, proof}
- *   ext -> pair (only after the user allows)  helper -> paired {key}
- *   ext -> auth {proof}                       helper -> welcome
+ * Pairing (protocol 2). Keys are made by the extension, never by this helper,
+ * and the helper never hands one out. With MAGIC_SCRAPER_PAIRING_CODE set, the
+ * key is that code. Without it, the first time Magic Scraper meets this helper
+ * it asks the user; only after the user clicks Allow does the extension make a
+ * random key and give it to the helper, which keeps it in
+ * ~/.magic-scraper-mcp/helper.json (readable by the user only). Neither side
+ * then sends the key to prove itself: each answers the other's random
+ * challenge with an HMAC of it, the extension first, so a program pretending
+ * to be the helper learns nothing it could use, and one pretending to be the
+ * extension can at most add a key of its own, never learn the extension's.
+ *   ext -> hello {protocol 2, nonce}       helper -> challenge {helper id, nonce}
+ *   ext -> pair {key}   (only a new helper, only after the user allowed it)
+ *   ext -> auth {key id, proof}            helper -> welcome {proof}
  * Protocol 1 (Magic Scraper 2.1.9: hello carries the code) is still accepted
  * when the code is set.
  *
@@ -62,24 +65,33 @@ function sameCode(a, b) {
 }
 const hmac = (key, text) => createHmac('sha256', key).update(text).digest('hex');
 
-// Who this helper is to the extension, and the key it proves itself with.
+// Who this helper is to the extension, and the keys extensions have given it.
+const kidOf = (key) => createHash('sha256').update('mds-kid\n' + key).digest('hex').slice(0, 16);
+const HOME = process.env.MAGIC_SCRAPER_HOME || join(homedir(), '.magic-scraper-mcp');
+const FILE = join(HOME, 'helper.json');
 function identity() {
-  if (CODE) return { id: 'code-' + createHash('sha256').update(CODE).digest('hex').slice(0, 16), key: CODE, byCode: true };
-  const dir = process.env.MAGIC_SCRAPER_HOME || join(homedir(), '.magic-scraper-mcp');
-  const file = join(dir, 'helper.json');
+  if (CODE) return { id: 'code-' + createHash('sha256').update(CODE).digest('hex').slice(0, 16), byCode: true,
+                     keys: [{ kid: kidOf(CODE), key: CODE }] };
   try {
-    const j = JSON.parse(readFileSync(file, 'utf8'));
-    if (/^h-[0-9a-f]{16}$/.test(j.id) && /^[0-9a-f]{64}$/.test(j.key)) return { id: j.id, key: j.key };
+    const j = JSON.parse(readFileSync(FILE, 'utf8'));
+    if (/^h-[0-9a-f]{16}$/.test(j.id)) {
+      const keys = (Array.isArray(j.keys) ? j.keys : []).filter((k) => k && /^[0-9a-f]{64}$/.test(k.key))
+        .map((k) => ({ kid: kidOf(k.key), key: k.key, at: k.at }));
+      return { id: j.id, keys };
+    }
   } catch { /* none yet */ }
-  const me = { id: 'h-' + randomBytes(8).toString('hex'), key: randomBytes(32).toString('hex'), created: new Date().toISOString() };
+  const me = { id: 'h-' + randomBytes(8).toString('hex'), keys: [] };
+  save(me);
+  return me;
+}
+function save(me) {
   try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(file, JSON.stringify(me, null, 2), { mode: 0o600 });
-    try { chmodSync(file, 0o600); } catch { /* not on this file system */ }
+    mkdirSync(HOME, { recursive: true, mode: 0o700 });
+    writeFileSync(FILE, JSON.stringify({ id: me.id, keys: me.keys.map((k) => ({ key: k.key, at: k.at })) }, null, 2), { mode: 0o600 });
+    try { chmodSync(FILE, 0o600); } catch { /* not on this file system */ }
   } catch (e) {
-    log(`could not keep a key in ${dir} (${e.message}); Magic Scraper will ask to allow this helper each time it starts`);
+    log(`could not keep keys in ${HOME} (${e.message}); Magic Scraper will ask to allow this helper each time it starts`);
   }
-  return { id: me.id, key: me.key };
 }
 const ME = identity();
 
@@ -101,12 +113,12 @@ wss.on('connection', (sock) => {
   let paired = false, nE = '', nH = '';
   // a hello within 5 s; then, while the user decides whether to allow a new helper, up to 3 minutes
   let hello = setTimeout(() => { if (!paired) sock.close(4002, 'no hello'); }, 5000);
-  const welcome = (msg) => {
+  const welcome = (msg, proof) => {
     paired = true; clearTimeout(hello);
     if (ext && ext !== sock) { try { ext.close(1000, 'replaced'); } catch { /* gone */ } }
     ext = sock; extInfo = msg;
     const client = server.server.getClientVersion?.();
-    sock.send(JSON.stringify({ type: 'welcome', protocol: PROTOCOL, helper: VERSION,
+    sock.send(JSON.stringify({ type: 'welcome', protocol: PROTOCOL, helper: VERSION, proof: proof || '',
                                client: client ? client.name : 'an AI assistant' }));
     log(`connected to Magic Scraper ${extInfo.version} (${extInfo.browser})`);
     for (const w of waiters) w(); waiters.clear();
@@ -121,7 +133,7 @@ wss.on('connection', (sock) => {
           clearTimeout(hello); hello = setTimeout(() => { if (!paired) sock.close(4002, 'no answer'); }, 180000);
           const client = server.server.getClientVersion?.();
           sock.send(JSON.stringify({ type: 'challenge', protocol: PROTOCOL, helper: ME.id, byCode: !!ME.byCode,
-            client: client ? client.name : 'an AI assistant', nonce: nH, proof: hmac(ME.key, 'mds-helper\n' + nE + '\n' + nH) }));
+            client: client ? client.name : 'an AI assistant', nonce: nH }));
           return;
         }
         // Magic Scraper 2.1.9 sends the code itself
@@ -131,15 +143,23 @@ wss.on('connection', (sock) => {
         return;
       }
       if (msg.type === 'pair' && nE) {
-        // The extension asks for the key only after the user clicked Allow there.
-        // A helper given a code never hands it out: that extension must have the code.
-        if (ME.byCode) { sock.close(4001, 'wrong pairing code'); return; }
-        sock.send(JSON.stringify({ type: 'paired', helper: ME.id, key: ME.key }));
+        // A key the extension made after the user allowed this helper. A helper
+        // given the code takes no other key. At most 10 are kept (one per browser).
+        if (ME.byCode || !/^[0-9a-f]{64}$/.test(String(msg.key || ''))) { sock.close(4001, 'not accepted'); return; }
+        if (!ME.keys.some((k) => k.key === msg.key)) {
+          ME.keys.push({ kid: kidOf(msg.key), key: msg.key, at: new Date().toISOString() });
+          ME.keys = ME.keys.slice(-10);
+          save(ME);
+        }
         return;
       }
       if (msg.type === 'auth' && nE) {
-        if (sameCode(msg.proof, hmac(ME.key, 'mds-ext\n' + nH + '\n' + nE))) { welcome(extInfo); return; }
-        log('refused an extension that could not prove the key');
+        const k = ME.keys.find((x) => x.kid === msg.kid);
+        if (k && sameCode(msg.proof, hmac(k.key, 'mds-ext\n' + nH + '\n' + nE))) {
+          welcome(extInfo, hmac(k.key, 'mds-helper\n' + nE + '\n' + nH));
+          return;
+        }
+        log('refused an extension that could not prove a key');
         sock.close(4001, 'wrong pairing code');
       }
       return;

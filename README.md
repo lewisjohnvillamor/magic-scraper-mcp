@@ -92,14 +92,15 @@ Restart the assistant. Settings in Magic Scraper says **Connected** once it has 
 (within a minute).
 
 **Without the code.** Leave `MAGIC_SCRAPER_PAIRING_CODE` out and Magic Scraper 2.1.10 or later asks
-you, the first time, whether to allow the assistant; it remembers your answer. The helper then keeps a
-random key of its own in `~/.magic-scraper-mcp/helper.json` (readable by you only; `MAGIC_SCRAPER_HOME`
-moves it). Remove an assistant in Settings → AI assistants.
+you, the first time, whether to allow the assistant. Only after you click Allow does the extension make a
+random key and give it to the helper, which keeps it in `~/.magic-scraper-mcp/helper.json` (readable by you
+only; `MAGIC_SCRAPER_HOME` moves it). One approval covers the assistants on this computer that use the
+helper. Remove it in Settings → AI assistants; "Don't allow" is remembered until you switch the feature off.
 
-**How the two sides trust each other.** Neither ever sends the key to prove itself: each answers the
-other's random challenge with an HMAC of the key. A program that grabs the port pretending to be the
-helper learns nothing and gets nothing done; the extension takes no request until the helper has proved
-itself.
+**How the two sides trust each other.** Keys come from the extension, and the helper never hands one out.
+Neither side sends the key to prove itself: each answers the other's random challenge with an HMAC of it,
+the extension first. A program that grabs the port pretending to be the helper learns nothing it can use and
+gets nothing done: the extension takes no request until the helper has proved the key back.
 
 ## Tools
 
