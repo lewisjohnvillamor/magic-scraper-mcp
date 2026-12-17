@@ -110,6 +110,24 @@ gets nothing done: the extension takes no request until the helper has proved th
 | `scrape_current_tab` | The same, for the tab you are looking at. |
 | `list_lists` | Every list Magic Scraper finds on a page, with its rows, columns and two sample rows. |
 | `magic_scraper_status` | Whether the extension is connected, its version, Pro, and the sites you have allowed. |
+| `preview_detail` | Inspect a single detail URL and see the field names and values. |
+| `drill_down` | Append detail fields to each source row using its link. Returns JSON by default or CSV on request. |
+
+### Linked details (helper 0.3.0)
+
+Try asking your assistant to “Read the first three products on the current tab. Check each SKU and add weight and warranty to the same row.”
+
+1. Use `list_lists` on the catalogue to identify the source list and link column. Preview a link with `preview_detail`. Both new tools support `detail_list` and `detail_mode`. Auto treats a multi-row table with two generic Column N headers as label/value pairs. Choose `pairs` for named two-column tables (up to 100 unique labels) or `first` for the first record of a list.
+2. Call `drill_down` with the catalogue URL or leave it out for the active tab. Example arguments for the demo catalogue
+
+```json
+{"link_column":"Link","match_column":"Sku","fields":["Weight","Warranty"],"max_rows":3}
+```
+
+3. Check `issues` (one-based source row numbers) and `enriched_rows`. Original rows stay in order. New columns start with `Detail.`. If an optional identifier check fails, the detail cells stay blank. Use `detail_key` if the identifier has a different name on the detail page. Names of detail fields ignore case. Identifier values are case-sensitive.
+4. Reuse the same source options with `offset` set to `next_offset` until it is null. Each batch reads the source again, so keep it stable. The default batch is five, maximum 50 within the first 2,000 rows. Reduce the batch on slow sites. Use `pages` to include further source pages.
+
+Only use known detail columns. The browser visits each distinct absolute HTTP(S) link on the source origin once per batch, using your browser session. Site permissions still apply. A denial or connection failure stops the batch. These tools read detected lists, not arbitrary page elements. No model API key is required by the helper.
 
 ## Safety
 

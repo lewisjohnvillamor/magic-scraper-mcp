@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "magic-scraper",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Reads lists, tables, product grids, directories and search results from web pages into rows and columns, through the Magic Scraper browser extension in your own browser. Follows Next, Load more and numbered pages. Read-only: it opens pages and reads them, and never clicks, types or submits. You approve each site the first time. Nothing goes through a server: rows go from your browser to this helper on the same computer, and from there to your assistant.",
   "author": { "name": "Magic Scraper", "email": "support@magicscraper.app", "url": "https://magicscraper.app" },
   "homepage": "https://magicscraper.app/ai-assistants",
@@ -17,6 +17,7 @@
         "developerName": "Magic Scraper",
         "category": "Productivity",
         "capabilities": [
+          "Preview detail fields and add them to each matching row",
           "Read the rows of a list, table or product grid on a web page",
           "Follow Next, Load more and numbered pages to the end of a list",
           "Read the list on the browser tab you have open",
