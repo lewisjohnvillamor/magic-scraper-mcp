@@ -13,7 +13,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 root="$work/magic-scraper"
 cp -R plugins/magic-scraper "$root"
 mkdir -p "$root/server"
-cp index.js drill.js workflows.js package.json package-lock.json LICENSE README.md "$root/server/"
+cp index.js drill.js workflows.js assistant.js package.json package-lock.json LICENSE README.md "$root/server/"
 (cd "$root/server" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error)
 cat > "$root/mcp.json" <<'J'
 {

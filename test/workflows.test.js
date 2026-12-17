@@ -41,7 +41,7 @@ test('scheduled run fires once after reconnect and pages a 2100-row snapshot', a
   let reads = 0;
   const call = async (method, p) => {
     if (method === 'schedule') return { approved: true };
-    if (method === 'status') return { workflow: 1 };
+    if (method === 'status') return { workflow: 1, pro:true };
     reads++;
     return { url: p.url, columns: ['id'], rows: Array.from({ length: 2100 }, (_, id) => ({ id })) };
   };

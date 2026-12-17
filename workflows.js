@@ -142,8 +142,16 @@ async function read(call, opts, url) {
   if (fields && (pages != null || list != null || infinite_scroll))
     throw Error('CSS extraction is single-page. Omit list and pagination options.');
   const data = fields
-    ? await call('fields', { url, fields, row_selector })
-    : await call('scrape', { url, pages, list, infinite_scroll, max_rows, format: 'json', workflow: true });
+    ? await call('fields', { url, fields, row_selector, max_rows })
+    : await call('scrape', {
+        url,
+        pages,
+        list,
+        infinite_scroll,
+        max_rows,
+        format: 'json',
+        workflow: !opts.free,
+      });
   if (web(data.url).origin !== web(url).origin) throw Error('Source changed origin.');
   return {
     url,
@@ -167,6 +175,82 @@ function summary(j) {
     duplicates_removed: j.result?.duplicates,
     error: j.error,
     truncated_sources: j.groups.filter((g) => g.total > g.rows.length).map((g) => g.url),
+  };
+}
+
+export function joinTables(left, right, key) {
+  function index(table) {
+    if (!table.columns.includes(key)) throw Error('Join column missing.');
+    const map = new Map();
+    for (const row of table.rows) {
+      const id = String(row[key] ?? '').trim();
+      if (!id || map.has(id)) throw Error('Choose a unique nonempty join key.');
+      map.set(id, row);
+    }
+    return map;
+  }
+  const a = index(left),
+    b = index(right);
+  const columns = [...left.columns],
+    names = new Map();
+  for (const c of right.columns.filter((c) => c !== key)) {
+    let name = c;
+    while (columns.includes(name)) name = 'Right.' + name;
+    names.set(c, name);
+    columns.push(name);
+  }
+  const rows = [],
+    issues = [];
+  for (const [id, original] of a) {
+    const row = { ...original },
+      match = b.get(id);
+    if (!match) issues.push({ row: rows.length + 1, reason: 'Missing right record' });
+    for (const [c, name] of names)
+      Object.defineProperty(row, name, { value: match?.[c] ?? '', enumerable: true });
+    rows.push(row);
+  }
+  return { columns, rows, issues };
+}
+
+export function validate(table, rules) {
+  const failures = [];
+  for (const rule of rules) {
+    if (!table.columns.includes(rule.column)) throw Error('Unknown column ' + rule.column);
+    const seen = new Set();
+    for (const [i, row] of table.rows.entries()) {
+      const v = String(row[rule.column] ?? '').trim();
+      let valid = !!v;
+      if (rule.kind === 'unique') valid = valid && !seen.has(v);
+      if (rule.kind === 'number') valid = valid && Number.isFinite(Number(v));
+      if (rule.kind === 'email') valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+      if (rule.kind === 'url') {
+        try {
+          web(v);
+        } catch {
+          valid = false;
+        }
+      }
+      if (!valid) failures.push({ row: i + 1, ...rule });
+      seen.add(v);
+    }
+  }
+  return { checked: table.rows.length, failures: failures.length, sample: failures.slice(0, 100) };
+}
+
+export function estimate(opt) {
+  const rows = Math.min(10000, opt.urls.length * (opt.max_rows ?? 200));
+  const hops = opt.drill ? 1 + (opt.drill.levels?.length || 0) : 0;
+  return {
+    sources: opt.urls.length,
+    source_pages: opt.fields
+      ? opt.urls.length
+      : opt.pages === 0
+        ? 'until end'
+        : (opt.pages ?? 1) * opt.urls.length,
+    max_rows: rows,
+    max_detail_visits: rows * hops,
+    configured_delay_seconds_at_max: (rows * hops * (opt.drill?.delay_ms || 0)) / 1000,
+    note: 'Excludes page load time, approvals and retries. Repeated links may require fewer visits.',
   };
 }
 
@@ -266,7 +350,7 @@ export function workflows(home, scope, call) {
       save();
     }
   }
-  function start(opts, name, existing) {
+  function start(opts, name, existing, groups = []) {
     if (active) throw Error('A background job is already running.');
     if (new Set(opts.urls).size !== opts.urls.length) throw Error('Remove duplicate URLs.');
     if (opts.row_selector && !opts.fields) throw Error('Provide fields for a row selector.');
@@ -275,7 +359,7 @@ export function workflows(home, scope, call) {
       created: new Date().toISOString(),
       plan: opts,
       setup: name,
-      groups: [],
+      groups,
       issues: [],
     };
     if (!existing) db.jobs = [j, ...db.jobs].slice(0, 10);
@@ -292,6 +376,77 @@ export function workflows(home, scope, call) {
     return summary(j);
   }
   return {
+    estimate_job: (a) => estimate(a.plan),
+    resume_job: (a) => {
+      const j = job(a.job_id);
+      if (!['cancelled', 'interrupted', 'failed'].includes(j.state)) throw Error('Choose a stopped job.');
+      return start(j.plan, j.setup, j);
+    },
+    validate_results: (a) => validate(result(a.job_id), a.rules),
+    merge_datasets: (a) => {
+      if (active) throw Error('Wait for the current job before merging.');
+      const { issues, ...table } = joinTables(result(a.left), result(a.right), a.key);
+      const j = {
+        id: randomUUID(),
+        created: new Date().toISOString(),
+        state: issues.length ? 'unmatched' : 'completed',
+        plan: { urls: [] },
+        groups: [],
+        completed: table.rows.length,
+        result: table,
+        issues,
+      };
+      db.jobs = [j, ...db.jobs].slice(0, 10);
+      save();
+      return summary(j);
+    },
+    enrich_dataset: (a) => {
+      const table = result(a.job_id);
+      if (!table.columns.includes('Source URL')) throw Error('Choose an original source job.');
+      const groups = new Map();
+      for (const row of table.rows) {
+        const url = row['Source URL'];
+        web(url);
+        if (!groups.has(url))
+          groups.set(url, {
+            url,
+            rows: [],
+            columns: table.columns.filter((c) => c !== 'Source URL'),
+            output: [],
+          });
+        const { 'Source URL': source, ...data } = row;
+        groups.get(url).rows.push(data);
+      }
+      return start({ urls: [...groups.keys()], drill: a.drill }, undefined, undefined, [...groups.values()]);
+    },
+    monitor_changes: (a) => {
+      const runs = db.jobs.filter((j) => j.setup === a.name && j.state === 'completed');
+      if (runs.length < 2) throw Error('Run the named setup twice or schedule it first.');
+      return {
+        before: runs[1].id,
+        after: runs[0].id,
+        ...page(compare(runs[1].result, runs[0].result, a.key), a),
+      };
+    },
+    repair_setup: async (a) => {
+      const opt = setup(a.name).plan,
+        url = opt.urls[0];
+      const { candidates } = await call('fields', { url });
+      const lists = await call('lists', { url });
+      const suggestions = (opt.fields || []).map((f) => {
+        const hints = candidates.filter((c) =>
+          canonical(c.selector + ' ' + c.sample).includes(canonical(f.name)),
+        );
+        return { name: f.name, original: f.selector, candidates: hints.slice(0, 3) };
+      });
+      return {
+        url,
+        suggestions,
+        candidates,
+        lists: lists.lists.map(({ list, columns, rows }) => ({ list, columns, rows })),
+        next: 'Preview candidate selectors on the first source, then save a new setup. No settings changed.',
+      };
+    },
     start_job: (a) => start(a),
     list_jobs: () => ({ jobs: db.jobs.map(summary) }),
     get_job_status: (a) => summary(job(a.job_id)),
@@ -351,7 +506,14 @@ export function workflows(home, scope, call) {
       const s = db.schedules.find((x) => x.next <= Date.now());
       if (!s) return;
       const status = await call('status', {});
-      if (!status.workflow || status.busy || active || !db.schedules.includes(s) || s.next > Date.now())
+      if (
+        !status.pro ||
+        !status.workflow ||
+        status.busy ||
+        active ||
+        !db.schedules.includes(s) ||
+        s.next > Date.now()
+      )
         return;
       s.next = Date.now() + s.minutes * 60000;
       s.last_job = start(setup(s.name).plan, s.name).job_id;
@@ -374,7 +536,7 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
   const stores = new Map();
   function store() {
     const key = scope();
-    if (!key) throw Error('Connect a paired Magic Scraper 2.2.0 browser first.');
+    if (!key) throw Error('Connect a paired Magic Scraper 2.3.0 browser first.');
     if (!stores.has(key))
       stores.set(
         key,
@@ -398,6 +560,35 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
   interval.unref();
   const name = { name: label };
   const specs = {
+    estimate_job: ['Estimate pages, detail visits and delay before running a plan.', { plan }],
+    enrich_dataset: [
+      'Append details to rows from an existing job without reloading source lists. Returns a new job.',
+      { ...jobId, drill: z.object(drillOptions) },
+    ],
+    merge_datasets: [
+      'Left join two jobs on a unique key. Saves a new job and flags unmatched rows.',
+      { left: jobId.job_id, right: jobId.job_id, key: label },
+    ],
+    resume_job: ['Resume a stopped job from its most recent checkpoint.', jobId],
+    validate_results: [
+      'Check required fields, uniqueness and common formats in a job.',
+      {
+        ...jobId,
+        rules: z
+          .array(z.object({ column: label, kind: z.enum(['required', 'unique', 'email', 'url', 'number']) }))
+          .min(1)
+          .max(20),
+      },
+    ],
+    monitor_changes: [
+      'Compare the two newest completed runs of a named setup. Use schedule_scrape for recurring collection.',
+      { ...name, key: label, ...slice },
+    ],
+    repair_setup: [
+      'Inspect the first source for replacement selectors and list indexes. Preview before saving a new setup.',
+      name,
+    ],
+
     discover_fields: [
       'Find visible headings, descriptions, contacts and sample CSS selectors.',
       { url: address.optional() },
@@ -422,7 +613,17 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
       'Page through completed or partial results without rereading the source. Issues page independently in groups of 100.',
       { ...jobId, ...slice, issue_offset: z.number().int().nonnegative().optional() },
     ],
-    check_quality: ['Find missing fields, duplicate rows and suggested column mappings.', jobId],
+    check_quality: [
+      'Check a sample of up to 50 rows or a Pro job. Supply one of rows or job_id.',
+      {
+        job_id: jobId.job_id.optional(),
+        rows: z
+          .array(z.record(label, z.union([z.string().max(8192), z.number(), z.boolean(), z.null()])))
+          .min(1)
+          .max(50)
+          .optional(),
+      },
+    ],
     compare_runs: [
       'Compare two jobs by a unique column and page through changes.',
       { before: jobId.job_id, after: jobId.job_id, key: label, ...slice },
@@ -455,7 +656,10 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
   };
   const delivery = { export_data: 'export', send_webhook: 'webhook', send_to_sheets: 'sheets' };
   for (const [tool, [description, inputSchema]] of Object.entries(specs)) {
-    const readOnlyHint = /^(get_|list_|check_|compare_|discover_|extract_|scrape_)/.test(tool);
+    const readOnlyHint =
+      /^(get_|list_|check_|compare_|discover_|extract_|scrape_|validate_|monitor_|repair_|estimate_)/.test(
+        tool,
+      );
     server.registerTool(
       tool,
       {
@@ -470,9 +674,11 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
       async (a, extra) => {
         try {
           const status = await call('status', {});
-          if (!status.workflow) throw Error('Update Magic Scraper to 2.2.0 to use workflows.');
+          if (!status.workflow) throw Error('Update Magic Scraper to 2.3.0 to use workflows.');
           if (tool === 'discover_fields' || tool === 'extract_fields') return render(await call('fields', a));
           if (tool === 'scrape_multiple_urls') {
+            if (!status.pro && a.urls.length > 2) throw Error('Free supports two URLs. Pro supports 25.');
+            if (!status.pro) a = { ...a, free: true, max_rows: Math.min(50, a.max_rows ?? 50) };
             const groups = [];
             for (const url of a.urls) {
               extra.signal.throwIfAborted();
@@ -489,10 +695,21 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
             const table = combine(groups, a);
             return render({
               ...table,
-              ...page(table.rows, { limit: 500 }),
+              ...page(table.rows, { limit: status.pro ? 500 : 50 }),
+              ...(!status.pro ? { next_offset: null, limited: table.rows.length > 50 } : {}),
               truncated_sources: groups.filter((g) => g.total > g.rows.length).map((g) => g.url),
             });
           }
+          if (tool === 'check_quality') {
+            if (!!a.rows === !!a.job_id) throw Error('Supply either rows or job_id.');
+            if (a.rows) {
+              const report = quality({ rows: a.rows, columns: [...new Set(a.rows.flatMap(Object.keys))] });
+              if (!status.pro) delete report.suggested_mapping;
+              return render(report);
+            }
+          }
+          if (!status.pro && !['clear_history', 'cancel_schedule', 'cancel_job'].includes(tool))
+            throw Error('This tool requires Magic Scraper Pro. Try preview_scrape or smart_scrape for Free.');
           const db = store();
           return render(await (delivery[tool] ? db.deliver(delivery[tool], a) : db[tool](a)));
         } catch (e) {
@@ -502,6 +719,8 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
     );
   }
   for (const [key, task] of Object.entries({
+    quick_preview:
+      'Use get_capabilities, inspect the requested tab and preview up to three rows with missing fields flagged.',
     enrich_catalogue:
       'Preview one detail, then use start_job to append requested fields. Check identifiers and report issues.',
     track_changes:

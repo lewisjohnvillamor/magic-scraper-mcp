@@ -286,7 +286,17 @@ export function registerDetails(server, pageArgs, call, render, failure) {
               params: { progressToken, progress, total },
             });
       try {
-        return render(await drill(call, args, extra.signal, progress));
+        const { pro } = await call('status', {});
+        if (!pro) {
+          if (args.offset || args.levels?.length || args.extra_origins?.length || args.max_rows > 3)
+            throw Error(
+              'Free allows three rows, one same-origin hop and no offset. Use preview_scrape or upgrade to Pro.',
+            );
+          args.max_rows ??= 3;
+        }
+        const output = await drill(call, args, extra.signal, progress);
+        if (!pro) output.next_offset = null;
+        return render(output);
       } catch (e) {
         return failure(e);
       }

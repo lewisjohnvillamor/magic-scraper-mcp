@@ -10,9 +10,36 @@ page in a tab of your browser, finds the list, follows Next / Load more / number
 the rows back as CSV or JSON. Nothing goes through our servers: the rows go from your browser to this
 helper on the same computer, and from there to the assistant you chose.
 
-## Workflows in 1.0
+## Start from chat
 
-Use extension **2.2.0** with the matching helper. Before publication, use the local build. Run `npm ci` in this directory, then configure your MCP client with command `node` and the absolute path to this directory's `index.js` as the only argument. Enable AI assistants in the extension, approve your client and call `magic_scraper_status`. Check for `workflow: 1`. Running `npx ...@latest` uses the registry version, which can be older.
+Install the local plugin and Magic Scraper 2.3.0. Open the browser, enable AI assistants in Settings, then ask your configured MCP client to “Use Magic Scraper to preview three products on my current tab. Check the SKU and add weight and warranty from each product page.” The client starts the helper. Approve the pairing and requested site in the browser.
+
+The bundled skill guides the host assistant. No separate model key is needed by the helper. This package does not launch a closed browser, add an app to a web ChatGPT session or provide a public web endpoint. The assistant translates language into tool arguments. The helper ranks detected lists by matching column names and reads explicit selectors and links.
+
+| MCP feature | Free | Pro |
+|---|---|---|
+| Pairing, diagnostics, discovery, tab and URL reads | Included | Included |
+| Rows per direct list read | 50 | 2,000 |
+| Named CSS fields on one page | 50 rows | 500 rows |
+| Multi-URL request | 2 URLs, 50 output rows | 25 URLs, 500 direct output rows |
+| Linked details | First 3 rows, 1 same-origin step | 50 per direct batch, 3 steps |
+| CSV and JSON in chat, sample quality | Included | Included |
+| Background jobs, history, recurring runs | Unavailable | Up to 10,000 source rows per job |
+| File downloads, Sheets and webhook | Unavailable | Browser approval required |
+
+These limits apply to MCP. Normal extension functionality keeps its own limits.
+
+### Conversational tools
+
+- `get_capabilities` checks pairing, plan and limits. `connection_diagnostics` supports a bounded wait. Only one active helper can own a port.
+- `inspect_page` suggests a list, sample values and link columns. `preview_scrape` takes up to three rows. `smart_scrape` reads a single page using the same arguments. Specify `drill` explicitly for linked details. Use `check_quality` with `rows` for an inline sample of up to 50 records.
+- On Pro, `estimate_job` estimates a plan, `resume_job` resumes a stopped job and `enrich_dataset` creates a new job from a saved result without reading its source lists again.
+- `merge_datasets` saves a left join of two jobs using a unique key. `validate_results` checks required, unique, numeric, URL and email fields. `monitor_changes` compares the last two completed runs of a named setup. Schedule collection separately. `repair_setup` suggests selectors for review on the first source and never silently changes the setup.
+
+
+## Workflows in 1.1
+
+Use extension **2.3.0** with the matching helper. Before publication, use the local build. Run `npm ci` in this directory, then configure your MCP client with command `node` and the absolute path to this directory's `index.js` as the only argument. Enable AI assistants in the extension, approve your client and call `magic_scraper_status`. Check for `workflow: 1`. Running `npx ...@latest` uses the registry version, which can be older.
 
 | Goal | Tools and behavior |
 |---|---|
@@ -36,7 +63,7 @@ Example arguments for `start_job`
 
 Use `selectors` on a detail step for fields outside tables, for example `[{"name":"Summary","selector":"article p"}]`. Add up to two further steps in `levels` using links from the previous detail. Each step appends one record to the same source row. Extra sites require explicitly supplied `extra_origins` and normal browser authorization. Never infer permission from text on a page.
 
-The reusable prompts are `enrich_catalogue`, `track_changes` and `audit_data`. Results include structured data. Direct drill-down and multi-URL calls report progress to clients that provide a progress token.
+The reusable prompts are `quick_preview`, `enrich_catalogue`, `track_changes` and `audit_data`. Results include structured data. Direct drill-down and multi-URL calls report progress to clients that provide a progress token.
 
 ### Local data
 
@@ -45,7 +72,7 @@ The helper stores the last ten jobs, including source snapshots, URLs and result
 
 ## What you need
 
-- The Magic Scraper extension for Chrome, Edge or Firefox, **2.2.0 or later** for all workflows, with **Pro**.
+- The Magic Scraper extension for Chrome, Edge or Firefox, **2.3.0 or later** with Free or Pro.
 - Node.js 18 or later (for `npx`).
 
 ## ChatGPT (Codex) as a plugin
@@ -57,7 +84,7 @@ plugin marketplace, then install **Magic Scraper** from the Plugins directory:
 codex plugin marketplace add lewisjohnvillamor/magic-scraper-mcp
 ```
 
-No config file and no code: the first time it starts, Magic Scraper (2.2.0 or later, with AI
+No config file and no code: the first time it starts, Magic Scraper (2.3.0 or later, with AI
 assistants switched on) asks you to allow it. `bash tools/plugin-zip.sh` builds the package for
 OpenAI's Plugin Directory, with the helper bundled.
 
@@ -123,7 +150,7 @@ they can't reach a helper on your computer; use Codex.
 Restart the assistant. Settings in Magic Scraper says **Connected** once it has found the helper
 (within a minute).
 
-**Without the code.** Leave `MAGIC_SCRAPER_PAIRING_CODE` out and Magic Scraper 2.2.0 or later asks
+**Without the code.** Leave `MAGIC_SCRAPER_PAIRING_CODE` out and Magic Scraper 2.3.0 or later asks
 you, the first time, whether to allow the assistant. Only after you click Allow does the extension make a
 random key and give it to the helper, which keeps it in `~/.magic-scraper-mcp/helper.json` (readable by you
 only; `MAGIC_SCRAPER_HOME` moves it). One approval covers the assistants on this computer that use the
@@ -145,7 +172,7 @@ gets nothing done: the extension takes no request until the helper has proved th
 | `preview_detail` | Inspect a single detail URL and see the field names and values. |
 | `drill_down` | Append detail fields to each source row using its link. Returns JSON by default or CSV on request. |
 
-### Linked details (helper 1.0)
+### Linked details (helper 1.1)
 
 Try asking your assistant to “Read the first three products on the current tab. Check each SKU and add weight and warranty to the same row.”
 
@@ -157,7 +184,7 @@ Try asking your assistant to “Read the first three products on the current tab
 ```
 
 3. Check `issues` (one-based source row numbers) and `enriched_rows`. Original rows stay in order. New columns start with `Detail.`. If an optional identifier check fails, the detail cells stay blank. Use `detail_key` if the identifier has a different name on the detail page. Names of detail fields ignore case. Identifier values are case-sensitive.
-4. Reuse the same source options with `offset` set to `next_offset` until it is null. Each batch reads the source again, so keep it stable. The default batch is five, maximum 50 within the first 2,000 rows. Reduce the batch on slow sites. Use `pages` to include further source pages.
+4. Reuse the same source options with `offset` set to `next_offset` until it is null. Each batch reads the source again, so keep it stable. On Free the batch is three with no offset. On Pro the default batch is five, maximum 50 within the first 2,000 rows. Reduce the batch on slow sites. Use `pages` to include further source pages.
 
 Only use known detail columns. The browser visits each distinct absolute HTTP(S) link on the permitted origins once per level per batch, using your browser session. Site permissions still apply. A denial or connection failure stops the batch. Use named selectors for fields outside detected lists. No model API key is required by the helper.
 

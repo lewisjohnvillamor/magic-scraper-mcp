@@ -1,7 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "magic-scraper",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "skills": "./skills/",
   "description": "Reads lists, tables, product grids, directories and search results from web pages into rows and columns, through the Magic Scraper browser extension in your own browser. Follows Next, Load more and numbered pages. Save jobs, check changes and follow linked details. Downloads, schedules and external sends require separate browser approval. You approve each site the first time. During extraction, rows go from your browser to this helper on the same computer, and from there to your assistant.",
   "author": { "name": "Magic Scraper", "email": "support@magicscraper.app", "url": "https://magicscraper.app" },
   "homepage": "https://magicscraper.app/ai-assistants",
@@ -13,7 +14,7 @@
       "interface": {
         "displayName": "Magic Scraper",
         "shortDescription": "Read lists, enrich rows and compare runs",
-        "longDescription": "Ask for the rows of any list on the web, and Magic Scraper reads them in your own browser: a business directory, a product grid, search results, a table. It finds the list by itself, names the columns from the page, and follows Next, Load more or numbered pages to the end. Pages you can see when you are signed in work too, because it is your browser.\n\nThe helper saves recent jobs locally. You approve each download, schedule, Google Sheets export or webhook send. It opens pages in a tab you can see and never clicks, types, submits forms or signs in. The first time it is asked for a site, Magic Scraper asks you to allow it. Nothing goes through a server of ours: the rows go from your browser to this plugin on the same computer, and from there to the assistant.\n\nNeeds the Magic Scraper extension for Chrome, Edge or Firefox (2.2.0 or later, with Pro), with AI assistants switched on in its settings. The first time, Magic Scraper asks you to allow this plugin.",
+        "longDescription": "Ask for the rows of any list on the web, and Magic Scraper reads them in your own browser: a business directory, a product grid, search results, a table. It finds the list by itself, names the columns from the page, and follows Next, Load more or numbered pages to the end. Pages you can see when you are signed in work too, because it is your browser.\n\nThe helper saves recent jobs locally. You approve each download, schedule, Google Sheets export or webhook send. It opens pages in a tab you can see and never clicks, types, submits forms or signs in. The first time it is asked for a site, Magic Scraper asks you to allow it. Nothing goes through a server of ours: the rows go from your browser to this plugin on the same computer, and from there to the assistant.\n\nNeeds the Magic Scraper extension for Chrome, Edge or Firefox (2.3.0 or later, Free or Pro), with AI assistants switched on in its settings. The first time, Magic Scraper asks you to allow this plugin.",
         "developerName": "Magic Scraper",
         "category": "Productivity",
         "capabilities": [
