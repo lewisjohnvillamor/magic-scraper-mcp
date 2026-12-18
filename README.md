@@ -15,6 +15,19 @@ helper on the same computer, and from there to the assistant you chose.
 - The Magic Scraper extension for Chrome, Edge or Firefox, **version 2.1.9 or later** (2.1.10 or later to
   pair by approval, without a code), with **Pro**.
 - Node.js 18 or later (for `npx`).
+- An AI app on the same computer that runs local MCP servers (see below).
+
+## Which AI apps it works with
+
+**Works:** AI apps on your computer that can start a local MCP helper: Claude Desktop, Claude Code,
+ChatGPT through Codex (the Codex app, CLI or IDE extension), Cursor and VS Code, with setup below.
+Windsurf, Cline, Zed, Gemini CLI and other apps that run local MCP servers should work the same way;
+not every one has been tested.
+
+**Not yet:** chat websites and phone apps -- claude.ai in a browser, the Claude mobile app, ChatGPT's
+website and mobile app, Gemini on the web. They can only reach tools on the internet, and this helper
+deliberately runs on your computer: the rows go from your browser to the AI app beside it, and nowhere
+else. We are working out whether those can be supported without sending your data through a server.
 
 ## ChatGPT (Codex) as a plugin
 
