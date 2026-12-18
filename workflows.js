@@ -1,3 +1,4 @@
+import { calendar, nextRun } from './calendar.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -174,6 +175,7 @@ function summary(j) {
     rows: j.result?.rows.length,
     duplicates_removed: j.result?.duplicates,
     error: j.error,
+    delivery: j.delivery,
     truncated_sources: j.groups.filter((g) => g.total > g.rows.length).map((g) => g.url),
   };
 }
@@ -256,7 +258,7 @@ export function estimate(opt) {
 
 // Each paired browser has a separate, private history. Checkpoints preserve source
 // rows and completed work so a retry never joins records by a new page position.
-export function workflows(home, scope, call) {
+export function workflows(home, scope, call, desktop = {}) {
   const dir = join(home, 'workflows');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const path = join(dir, scope + '.json');
@@ -289,7 +291,7 @@ export function workflows(home, scope, call) {
     if (!item) throw Error('Unknown setup.');
     return item;
   };
-  async function execute(j, signal) {
+  async function execute(j, signal, schedule) {
     const opt = j.plan;
     const browser = (method, params) => {
       signal.throwIfAborted();
@@ -346,11 +348,43 @@ export function workflows(home, scope, call) {
     } finally {
       j.issues = j.groups.flatMap((g) => g.output.flatMap((o) => o.issues));
       if (j.issues.length && j.state === 'completed') j.state = 'partial';
+      if (schedule && db.schedules.includes(schedule)) {
+        if (j.state === 'completed' && !j.result.rows.length) {
+          j.state = 'failed';
+          j.error = 'No rows returned.';
+        }
+        if (schedule.excel && j.state === 'completed') {
+          try {
+            j.delivery = { filename: desktop.excel(schedule.destination, j.result) };
+          } catch (e) {
+            j.delivery = { error: e.message };
+          }
+        }
+        const state = j.delivery?.error ? 'delivery_failed' : j.state;
+        schedule.last_result = {
+          state,
+          at: Date.now(),
+          rows: j.result?.rows.length || 0,
+          delivery: j.delivery,
+        };
+        if (schedule.notify) {
+          try {
+            const notice = await call('run_notice', {
+              name: schedule.name,
+              state,
+              rows: schedule.last_result.rows,
+            });
+            schedule.last_result.notified = notice?.notified === true;
+          } catch {
+            schedule.last_result.notice = 'Desktop notification unavailable.';
+          }
+        }
+      }
       active = null;
       save();
     }
   }
-  function start(opts, name, existing, groups = []) {
+  function start(opts, name, existing, groups = [], schedule) {
     if (active) throw Error('A background job is already running.');
     if (new Set(opts.urls).size !== opts.urls.length) throw Error('Remove duplicate URLs.');
     if (opts.row_selector && !opts.fields) throw Error('Provide fields for a row selector.');
@@ -369,7 +403,7 @@ export function workflows(home, scope, call) {
     j.completed = j.groups.reduce((n, g) => n + g.output.filter((o) => !o.issues.length).length, 0);
     save();
     active = { id: j.id, controller: new AbortController() };
-    execute(j, active.controller.signal).catch(() => {
+    execute(j, active.controller.signal, schedule).catch(() => {
       j.state = 'failed';
       j.error = 'Could not checkpoint job.';
     });
@@ -487,14 +521,36 @@ export function workflows(home, scope, call) {
       const origins = [
         ...new Set([...opt.urls, ...(opt.drill?.extra_origins || [])].map((u) => web(u).origin)),
       ];
-      const approval = await call('schedule', { ...a, origins });
-      if (!approval.approved) throw Error('Approval required.');
-      const s = { ...a, id: randomUUID(), next: Date.now() + a.minutes * 60000 };
+      if (Boolean(a.when) === Boolean(a.minutes) || (a.timezone && !a.when))
+        throw Error('Choose either minutes or a calendar rule with an optional timezone.');
+      const rule = a.when ? calendar(a.when, a.timezone) : { minutes: a.minutes };
+      if (a.excel && !desktop.folder) throw Error('Choose a trusted excelDirectory in desktop.json first.');
+      if (a.launch && !desktop.canLaunch) throw Error('Choose chrome and profile in desktop.json first.');
+      const options = { ...rule, name: a.name, excel: !!a.excel, notify: !!a.notify, launch: !!a.launch };
+      if (a.excel) options.destination = desktop.folder;
+      const enhanced = !!(a.when || a.excel || a.notify || a.launch);
+      if (enhanced) {
+        const status = await call('status', {});
+        if (!status.calendar)
+          throw Error('Update the Magic Scraper extension to support calendar and delivery approval.');
+        if (origins.some((o) => !status.allowedSites.includes(o)))
+          throw Error('Preview and always allow every source website first.');
+      }
+      const approval = await call('schedule', {
+        ...options,
+        origins,
+        profile: a.launch ? desktop.profileName : undefined,
+      });
+      if (a.launch) options.profileId = desktop.profileId;
+      if (!approval.approved || (enhanced && !approval.calendar)) throw Error('Approval required.');
+      const s = { ...options, id: randomUUID(), next: nextRun(rule) };
       db.schedules.push(s);
       save();
       return s;
     },
     list_schedules: () => ({ schedules: db.schedules }),
+    dueLaunch: () =>
+      db.schedules.find((s) => s.launch && s.profileId === desktop.profileId && s.next <= Date.now()),
     cancel_schedule: (a) => {
       const s = find(db.schedules, a.id);
       db.schedules.splice(db.schedules.indexOf(s), 1);
@@ -515,8 +571,8 @@ export function workflows(home, scope, call) {
         s.next > Date.now()
       )
         return;
-      s.next = Date.now() + s.minutes * 60000;
-      s.last_job = start(setup(s.name).plan, s.name).job_id;
+      s.next = nextRun(s);
+      s.last_job = start(setup(s.name).plan, s.name, undefined, [], s).job_id;
       save();
     },
     async deliver(method, a) {
@@ -532,32 +588,61 @@ export function workflows(home, scope, call) {
   };
 }
 
-export function registerWorkflows(server, home, scope, call, render, failure) {
+export function scheduler(home, scope, call, desktop = {}, keys = () => []) {
   const stores = new Map();
-  function store() {
-    const key = scope();
+  function store(key = scope()) {
     if (!key) throw Error('Connect a paired Magic Scraper 2.3.0 browser first.');
     if (!stores.has(key))
       stores.set(
         key,
-        workflows(home, key, (method, args) => {
-          if (key !== scope()) throw Error('Browser disconnected or changed.');
-          return call(method, args);
-        }),
+        workflows(
+          home,
+          key,
+          (method, args) => {
+            if (key !== scope()) throw Error('Browser disconnected or changed.');
+            return call(method, args);
+          },
+          desktop,
+        ),
       );
     return stores.get(key);
   }
-  const interval = setInterval(() => {
+  // Only attempt one launch for a missed occurrence. A disconnected or
+  // revoked extension must never cause a loop of new Chrome windows.
+  const attempted = new Map();
+  let pending = false;
+  const interval = setInterval(async () => {
+    if (pending) return;
+    pending = true;
     try {
-      if (scope())
-        store()
-          .tick()
-          .catch(() => {});
-    } catch {
-      /* Retry after reconnect. */
+      if (scope()) await store().tick();
+      else if (desktop.canLaunch) {
+        for (const key of keys()) {
+          const due = store(key).dueLaunch();
+          if (!due || attempted.get(key) === due.id + ':' + due.next) continue;
+          if (desktop.launch()) attempted.set(key, due.id + ':' + due.next);
+          break;
+        }
+      }
+    } catch (e) {
+      console.error('Magic Scraper scheduler:', e.message);
+    } finally {
+      pending = false;
     }
   }, 15000);
   interval.unref();
+  return store;
+}
+
+export function registerWorkflows(
+  server,
+  home,
+  scope,
+  call,
+  render,
+  failure,
+  store = scheduler(home, scope, call),
+) {
   const name = { name: label };
   const specs = {
     estimate_job: ['Estimate pages, detail visits and delay before running a plan.', { plan }],
@@ -632,8 +717,16 @@ export function registerWorkflows(server, home, scope, call, render, failure) {
     list_setups: ['List saved MCP plans.', {}],
     run_setup: ['Run a saved setup as a background job.', name],
     schedule_scrape: [
-      'Ask for browser approval to repeat a setup while connected. Interval in minutes.',
-      { ...name, minutes: z.number().int().min(1).max(525600) },
+      'Approve a recurring Pro job. Use minutes OR when, e.g. every Monday at 9 AM. Optional IANA timezone. Only enable Chrome launch, Excel delivery to the locally configured folder and notifications on explicit request.',
+      {
+        ...name,
+        minutes: z.number().int().min(1).max(525600).optional(),
+        when: z.string().max(80).optional(),
+        timezone: z.string().max(80).optional(),
+        excel: z.boolean().optional(),
+        notify: z.boolean().optional(),
+        launch: z.boolean().optional(),
+      },
     ],
     list_schedules: ['Show local schedules and next run times in epoch milliseconds.', {}],
     cancel_schedule: ['Remove a recurring run by schedule ID.', { id: z.string().uuid() }],

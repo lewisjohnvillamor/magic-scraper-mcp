@@ -14,7 +14,7 @@ helper on the same computer, and from there to the assistant you chose.
 
 Install the local plugin and Magic Scraper 2.3.0. Open the browser, enable AI assistants in Settings, then ask your configured MCP client to “Use Magic Scraper to preview three products on my current tab. Check the SKU and add weight and warranty from each product page.” The client starts the helper. Approve the pairing and requested site in the browser.
 
-The bundled skill guides the host assistant. No separate model key is needed by the helper. This package does not launch a closed browser, add an app to a web ChatGPT session or provide a public web endpoint. The assistant translates language into tool arguments. The helper ranks detected lists by matching column names and reads explicit selectors and links.
+The bundled skill guides the host assistant. No separate model key is needed by the helper. The optional desktop worker can launch a configured Chrome profile. This package does not install a hosted ChatGPT app or provide a public web endpoint. The assistant translates language into tool arguments. The helper ranks detected lists by matching column names and reads explicit selectors and links.
 
 | MCP feature | Free | Pro |
 |---|---|---|
@@ -37,6 +37,44 @@ These limits apply to MCP. Normal extension functionality keeps its own limits.
 - `merge_datasets` saves a left join of two jobs using a unique key. `validate_results` checks required, unique, numeric, URL and email fields. `monitor_changes` compares the last two completed runs of a named setup. Schedule collection separately. `repair_setup` suggests selectors for review on the first source and never silently changes the setup.
 
 
+## Desktop schedules (local preview)
+
+The matching test extension and helper add calendar schedules, optional browser launch, local Excel delivery and Chrome notifications. Popup schedules are separate. The desktop worker runs as the signed-in user and checks schedules every 15 seconds. The computer must be awake. You can close Codex and the target tab.
+
+1. Install the matching extension. Open the Chrome profile you want, enable AI assistants, then copy the **Executable Path** and **Profile Path** from `chrome://version`. Select an existing folder you control for Excel files.
+2. Save a file named `desktop.json` in `~/.magic-scraper-mcp` (Windows uses `%USERPROFILE%\\.magic-scraper-mcp`), or your configured `MAGIC_SCRAPER_HOME`. Use absolute local paths. On Windows use forward slashes or double each backslash in JSON. Omit the folder to disable automatic delivery. Omit both Chrome paths to disable launch. Only use a trusted Chrome executable.
+3. Quit any existing Magic Scraper MCP helper first. From this package run `npm ci` and then `node index.js --background`. The worker stays in that terminal until stopped with Ctrl+C. For startup at login, run the same command with absolute paths through your OS login items or task scheduler in the interactive user session. No startup entry is installed automatically.
+4. Start your MCP client with the same package's normal `node index.js` configuration and the same helper home, port and pairing settings. Check `magic_scraper_status` for `background: true` and `calendar: true`. Approve pairing and preview the site. Choose **Always allow** for each origin needed for unattended execution. Keep the same browser profile. The worker uses the pairing key to isolate jobs and only opens the profile configured locally.
+5. Save a setup, then ask “Run Catalogue review every Monday at 9 AM in America/New_York. Open Chrome if needed, save an Excel file to my configured folder and notify me of success or failure.” Review the schedule, sites, folder and requested features in Chrome. Grant notification permission if requested.
+
+Example desktop.json on Windows
+
+```json
+{
+  "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "profile": "C:/Users/Alex/AppData/Local/Google/Chrome/User Data/Default",
+  "excelDirectory": "C:/Users/Alex/Documents/Catalogue"
+}
+```
+
+Example arguments for `schedule_scrape`
+
+```json
+{
+  "name": "Catalogue review",
+  "when": "every Monday at 9 AM",
+  "timezone": "America/New_York",
+  "launch": true,
+  "excel": true,
+  "notify": true
+}
+```
+
+- Use `when` for every day, every weekday, or a named weekday with a 12 or 24 hour time. The default time zone is the worker's local IANA zone at creation. Alternatively use `minutes` for intervals. Missing daylight-saving times are skipped. A repeated time fires once. Missed runs collapse to one catch-up run.
+- Launch is opt-in. With a disconnected browser the worker attempts to launch the configured profile once for a due occurrence. Reopen Chrome manually if launch fails. The worker does not close Chrome. If Chrome cannot connect, the run stays pending and Chrome cannot display a notification. You can also explicitly request `open_browser` after configuration.
+- Excel delivery creates a new .xlsx file for each successful, nonempty run. It never overwrites a previous file. Use a local folder supporting hard links. Changes to the authorized path require a new schedule. The tools cannot supply a destination or program path. Keep the configuration private. One-off downloads and external deliveries still need approval each time.
+- Check `list_schedules` for `next` (Unix milliseconds), `last_job`, and `last_result`. Notifications require the connected extension and Chrome/OS permission. Failures and partial runs stay in history. Use `cancel_schedule` with the returned id to stop future runs and `cancel_job` to stop an active one. Cancel schedules before removing the helper. Restart the worker after changing local configuration.
+
 ## Workflows in 1.1
 
 Use extension **2.3.0** with the matching helper. Before publication, use the local build. Run `npm ci` in this directory, then configure your MCP client with command `node` and the absolute path to this directory's `index.js` as the only argument. Enable AI assistants in the extension, approve your client and call `magic_scraper_status`. Check for `workflow: 1`. Running `npx ...@latest` uses the registry version, which can be older.
@@ -48,8 +86,8 @@ Use extension **2.3.0** with the matching helper. Before publication, use the lo
 | Run and monitor | `start_job` takes the same inputs plus optional `drill`. Use `list_jobs`, `get_job_status` and `cancel_job`. One background job runs at a time. Inspect `truncated_sources`. Each detected source defaults to 200 rows. Maximum 10,000 rows per job. Split large runs to fit the 32 MiB browser message limit. |
 | Recover results | `get_results` reads completed or partial jobs with `offset` and `limit` up to 500. `issue_offset` pages problems separately. `retry_failed` reuses source snapshots and skips successful rows. A restarted helper marks unfinished jobs interrupted. Work after the last checkpoint may repeat. |
 | Validate | `check_quality` reports duplicate rows, empty cells and common name suggestions. `compare_runs` needs before and after job IDs and a unique key. |
-| Repeat | `save_setup` takes a name and a start_job plan. `list_setups` and `run_setup` reuse it. `schedule_scrape` asks for browser approval and takes an interval in minutes. Use `list_schedules` and `cancel_schedule`. The helper checks every 15 seconds while paired. Missed intervals run once on reconnect. These are separate from popup schedules. |
-| Deliver | `export_data` requests a CSV, JSON or XLSX download. `send_to_sheets` creates a new spreadsheet after you connect Google Sheets in the extension. `send_webhook` uses only the destination saved in extension settings. Each delivery requires a fresh approval. A partial external send may create duplicates if retried. |
+| Repeat | `save_setup` takes a name and a start_job plan. `list_setups` and `run_setup` reuse it. `schedule_scrape` asks for browser approval and accepts either a calendar rule or an interval in minutes. Use `list_schedules` and `cancel_schedule`. The helper checks every 15 seconds while paired. Missed intervals run once on reconnect. These are separate from popup schedules. |
+| Deliver | `export_data` requests a CSV, JSON or XLSX download. `send_to_sheets` creates a new spreadsheet after you connect Google Sheets in the extension. `send_webhook` uses only the destination saved in extension settings. Each one-off delivery requires a fresh approval. A partial external send may create duplicates if retried. |
 
 Example arguments for `start_job`
 

@@ -13,6 +13,7 @@
     "drill.js",
     "workflows.js",
     "assistant.js",
+    "calendar.js", "desktop.js", "worker.js", "exporters.js",
     "plugins/magic-scraper/skills/",
     "README.md",
     "LICENSE"
