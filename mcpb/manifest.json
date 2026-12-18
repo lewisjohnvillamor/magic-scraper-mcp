@@ -1,0 +1,48 @@
+{
+  "manifest_version": "0.3",
+  "name": "magic-scraper",
+  "display_name": "Magic Scraper",
+  "version": "0.4.0",
+  "description": "Read lists, tables and directories from web pages into rows and columns, through the Magic Scraper browser extension in your own browser.",
+  "long_description": "Ask for the rows of any list on the web and Magic Scraper reads them in your own browser: a business directory, a product grid, search results, a table. It finds the list, names the columns from the page, and follows Next, Load more, numbered pages or scrolling to the end. Pages you are signed in to work too, because it is your browser.\n\nIt only reads: it opens pages in a tab you can see and never clicks, types, submits forms or signs in. The first time it is asked for a site, Magic Scraper asks you to allow it. Nothing goes through a server of ours: rows go from your browser to this extension on the same computer, and from there to Claude.\n\n**Needs** the Magic Scraper browser extension for Chrome, Edge or Firefox (2.1.10 or later, with Pro). In Magic Scraper, open Settings > AI assistants and switch it on. The first time, Magic Scraper asks you to allow Claude: click Allow. There is no code to copy.",
+  "author": {
+    "name": "Magic Scraper",
+    "email": "support@magicscraper.app",
+    "url": "https://magicscraper.app"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lewisjohnvillamor/magic-scraper-mcp.git"
+  },
+  "homepage": "https://magicscraper.app/ai-assistants",
+  "documentation": "https://magicscraper.app/ai-assistants",
+  "support": "https://magicscraper.app/support",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {}
+    }
+  },
+  "tools": [
+    { "name": "scrape_url", "description": "Read a list from a web page, following its pages" },
+    { "name": "scrape_current_tab", "description": "Read the list on the tab you are looking at" },
+    { "name": "list_lists", "description": "See the lists on a page, with sample rows" },
+    { "name": "scrape_category_tree", "description": "Read every listing in a small category tree" },
+    { "name": "start_category_tree", "description": "Start reading a whole category tree in the background" },
+    { "name": "category_tree_status", "description": "How far the category tree run has got" },
+    { "name": "category_tree_results", "description": "Rows from the category tree run" },
+    { "name": "stop_category_tree", "description": "Stop the category tree run" },
+    { "name": "magic_scraper_status", "description": "Is Magic Scraper connected, and what is in the way if not" }
+  ],
+  "keywords": ["web scraping", "data extraction", "tables", "lists", "directories", "lead lists", "pagination", "browser extension"],
+  "license": "Apache-2.0",
+  "privacy_policies": ["https://magicscraper.app/privacy#ai-assistants"],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}
