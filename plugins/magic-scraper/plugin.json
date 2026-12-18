@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "magic-scraper",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Reads lists, tables, product grids, directories and search results from web pages into rows and columns, through the Magic Scraper browser extension in your own browser. Follows Next, Load more and numbered pages. Read-only: it opens pages and reads them, and never clicks, types or submits. You approve each site the first time. Nothing goes through a server: rows go from your browser to this helper on the same computer, and from there to your assistant.",
   "author": { "name": "Magic Scraper", "email": "support@magicscraper.app", "url": "https://magicscraper.app" },
   "homepage": "https://magicscraper.app/ai-assistants",
@@ -13,14 +13,15 @@
       "interface": {
         "displayName": "Magic Scraper",
         "shortDescription": "Read lists from web pages",
-        "longDescription": "Ask for the rows of any list on the web, and Magic Scraper reads them in your own browser: a business directory, a product grid, search results, a table. It finds the list by itself, names the columns from the page, and follows Next, Load more or numbered pages to the end. Pages you can see when you are signed in work too, because it is your browser.\n\nIt only reads. It opens pages in a tab you can see and never clicks, types, submits forms or signs in. The first time it is asked for a site, Magic Scraper asks you to allow it. Nothing goes through a server of ours: the rows go from your browser to this plugin on the same computer, and from there to the assistant.\n\nNeeds the Magic Scraper extension for Chrome, Edge or Firefox (2.1.10 or later, with Pro), with AI assistants switched on in its settings. The first time, Magic Scraper asks you to allow this plugin.",
+        "longDescription": "Ask for the rows of any list on the web, and Magic Scraper reads them in your own browser: a business directory, a product grid, search results, a table. It finds the list by itself, names the columns from the page, and follows Next, Load more or numbered pages to the end. Pages you can see when you are signed in work too, because it is your browser. A directory laid out as categories and subcategories is read all the way down to every listing, in the background, so one that takes hours is fine.\n\nIt only reads. It opens pages in a tab you can see and never clicks, types, submits forms or signs in. The first time it is asked for a site, Magic Scraper asks you to allow it. Nothing goes through a server of ours: the rows go from your browser to this plugin on the same computer, and from there to the assistant.\n\nNeeds the Magic Scraper extension for Chrome, Edge or Firefox (2.1.10 or later, with Pro), with AI assistants switched on in its settings. The first time, Magic Scraper asks you to allow this plugin.",
         "developerName": "Magic Scraper",
         "category": "Productivity",
         "capabilities": [
           "Read the rows of a list, table or product grid on a web page",
           "Follow Next, Load more and numbered pages to the end of a list",
           "Read the list on the browser tab you have open",
-          "Show every list on a page, with sample rows, to pick the right one"
+          "Show every list on a page, with sample rows, to pick the right one",
+          "Read every listing in a directory laid out as categories and subcategories, down to the bottom, in the background"
         ],
         "websiteURL": "https://magicscraper.app/ai-assistants",
         "supportURL": "https://magicscraper.app/support",
@@ -29,7 +30,8 @@
         "defaultPrompt": [
           "Get every listing on this directory into a table",
           "Read the products on this page, all pages, as CSV",
-          "What lists are on the tab I have open?"
+          "What lists are on the tab I have open?",
+          "This directory is categories, then subcategories: get me every business in it"
         ],
         "brandColor": "#FF6A2B",
         "composerIcon": "./assets/icon.png",

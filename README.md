@@ -108,6 +108,13 @@ gets nothing done: the extension takes no request until the helper has proved th
 |---|---|
 | `scrape_url` | Opens an address in a tab of your browser and returns its main list. `pages` follows pagination (1 = this page, 0 = every page); `list` picks another list on the page; `max_rows` (default 200, at most 2000); `format` `csv` or `json`; `infinite_scroll`. |
 | `scrape_current_tab` | The same, for the tab you are looking at. |
+| `scrape_category_tree` | For a directory laid out as categories, subcategories (sometimes specialties) and only then the listings: from the page of top categories (`url`, or the tab in front) it opens every category, goes down until the listings, reads every page of them, and returns each listing once with the categories it sits under. `max_pages` (default 150, at most 5000) caps the pages opened; `read_each` also opens each listing's own page; `max_rows`, `format`. Stays on the one site. For a small directory or one branch: the answer has to come back within the assistant's tool timeout. |
+| `start_category_tree` | The same for a whole directory, which takes hours: starts the run in your browser and returns at once. `map_only` maps the tree first (category pages and the first page of each bottom category, with the count each says it holds); `read_each`; `max_pages` per sitting (default 5000); `resume` carries on a run that stopped. Saved as it goes. |
+| `category_tree_status` | How far that run has got: pages, categories, listings, categories still to open, and the map of the bottom categories found (`map_offset`, `map_limit`). |
+| `category_tree_results` | Its rows, so far or in full, each listing once: `offset`, `limit` (at most 2000), `under` for one branch, `format`. |
+| `stop_category_tree` | Stops it after the page in flight; everything so far is kept and `resume` carries on. |
+
+The category tree tools need Magic Scraper 2.1.11 or later.
 | `list_lists` | Every list Magic Scraper finds on a page, with its rows, columns and two sample rows. |
 | `magic_scraper_status` | Whether the extension is connected, its version, Pro, and the sites you have allowed. |
 
