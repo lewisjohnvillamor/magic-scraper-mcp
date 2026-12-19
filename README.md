@@ -139,7 +139,7 @@ Ask the assistant *"is Magic Scraper connected?"* (`magic_scraper_status`). It s
 
 | Tool | What it does |
 |---|---|
-| `scrape_url` | Opens an address in a tab of your browser and returns its main list. `pages` follows the list on (1 = this page, 0 = to the end): by its Next button, its numbered pages, or by scrolling when there is neither (`paging` says which; `infinite_scroll` forces or forbids scrolling). `list` picks another list on the page; `max_rows` (default 200, at most 2000); `format` `csv`, `json` or `markdown`. When you have set the site up in Magic Scraper (renamed columns, left some out, removed rows), the table comes back that way (`use_saved_setup: false` for the page's own). |
+| `scrape_url` | Opens an address in a tab of your browser and returns its main list. `pages` follows the list on (1 = this page, 0 = to the end): by its Next button, its numbered pages, or by scrolling when there is neither (`paging` says which; `infinite_scroll` forces or forbids scrolling). `list` picks another list on the page; `max_rows` (default 200, at most 2000); `format` `csv`, `json` or `markdown`. **Drill-down:** `read_each` also opens each returned row's own page (the listing, product or profile it links to) and adds what is on it as `detail:` columns; `link_column` names the column with the links, `max_details` caps the pages opened in one call (default 25, at most 200), and `details` in the answer says how many were read and how many rows are left. Links to other sites are not opened. When you have set the site up in Magic Scraper (renamed columns, left some out, removed rows), the table comes back that way (`use_saved_setup: false` for the page's own). |
 | `scrape_current_tab` | The same, for the tab you are looking at. |
 | `scrape_category_tree` | For a directory laid out as categories, subcategories (sometimes specialties) and only then the listings: from the page of top categories (`url`, or the tab in front) it opens every category, goes down until the listings, reads every page of them, and returns each listing once with the categories it sits under. `max_pages` (default 150, at most 5000) caps the pages opened; `read_each` also opens each listing's own page; `max_rows`, `format`. Stays on the one site. For a small directory or one branch: the answer has to come back within the assistant's tool timeout. |
 | `start_category_tree` | The same for a whole directory, which takes hours: starts the run in your browser and returns at once. `map_only` maps the tree first (category pages and the first page of each bottom category, with the count each says it holds); `read_each`; `max_pages` per sitting (default 5000); `resume` carries on a run that stopped. Saved as it goes. |
@@ -149,8 +149,9 @@ Ask the assistant *"is Magic Scraper connected?"* (`magic_scraper_status`). It s
 | `list_lists` | Every list Magic Scraper finds on a page, with its rows, columns and two sample rows. |
 | `magic_scraper_status` | Whether the extension is connected (and what is in the way if not), its version, Pro, the sites you have allowed, and whether other assistants are sharing the connection. |
 
-The category tree tools need Magic Scraper 2.1.11 or later; `markdown`, the saved setup, scrolling by
-itself and `site_rate_limit` need 2.1.12 or later (an older extension answers as it did before).
+The category tree tools need Magic Scraper 2.1.11 or later; `read_each` on a list, `markdown`, the saved
+setup, scrolling by itself and `site_rate_limit` need 2.1.12 or later (an older extension answers as it did
+before, and says so for `read_each`).
 
 **Limits.** Magic Scraper has no daily, monthly or per-run limit of its own. When a site answers
 "too many requests" (HTTP 429), it waits as long as the site asks, carries on, and says so in the
